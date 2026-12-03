@@ -45,20 +45,21 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           # 注意：emulator-runner は script を1行ずつ別々の sh で実行する。
-          # 変数代入は次の行に引き継がれない。1行完結で書くこと（v0.2 の教訓）。
+          # 変数代入は次の行に引き継がれない。複合処理は「;」でつないで
+          # 1行に収めること（v0.2 の教訓）。
           #
-          # v0.7 の方針（実行 #7 の実フレームを受けた変更）：
-          # - #7 では EN 検索→結果スクロール→IMG ON→JA 切替・再検索→
-          #   履歴2件まで全部成功。残る課題は「検索結果から記事を開く」
-          #   タップだけ。
-          # - ソース確認：結果カードは TextView 全体に OnClickListener が
-          #   ある。ただし selectableText（テキスト選択可能）な TextView
-          #   は、短いタップが選択操作に吸われてクリックにならないことが
-          #   ある。対策として、タイトル部分を 250ms の長めプレス
-          #   （同一点 swipe）で押す。長押し（500ms〜）にはならない範囲。
-          # - 座標は #5〜#7 の実フレーム実測（1080x2340）：
-          #   検索ボタン (939,632)、IMG (396,742)、言語 (262,742)、
-          #   HIST (380,847)、結果1件目のタイトル (300,1012)。
+          # v0.8 の方針（実行 #8 の実フレームを受けた変更）：
+          # - #8 は Pixel Launcher の ANR ダイアログ（"isn't responding"）
+          #   が最初から出たまま全場面を塞いだ。背後では EN 検索は成功
+          #   していた。アプリではなくエミュレータ側の不調。
+          # - 対策：シナリオの節目で UI 階層をダンプし、ANR ダイアログが
+          #   あれば「Wait」ボタンを自動でタップして消すガードを入れる
+          #   （1行複合コマンド。Wait が見つからなければ何もしない）。
+          # - 記事タップは v0.7 の 250ms タイトルプレスを継続（#8 では
+          #   ダイアログに塞がれて未検証のまま）。
+          # - 座標は実フレーム実測（1080x2340）：検索 (939,632)、
+          #   IMG (396,742)、言語 (262,742)、HIST (380,847)、
+          #   結果1件目のタイトル (300,1012)。
           script: |
             ls -l app/build/outputs/apk/debug
             adb install app/build/outputs/apk/debug/app-debug.apk
@@ -69,6 +70,7 @@ jobs:
             adb shell pidof screenrecord
             adb shell am start -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT Muse -n com.example.quickreference/.MainActivity
             sleep 10
+            adb shell uiautomator dump /sdcard/win.xml > /dev/null 2>&1; adb pull /sdcard/win.xml win.xml > /dev/null 2>&1; T=$(python3 -c "import re; s=open('win.xml',encoding='utf-8',errors='ignore').read(); m=re.search(r'text=\"Wait\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',s) if \"isn't responding\" in s else None; print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2) if m else print('')"); if [ -n "$T" ]; then echo "ANR dialog found, tapping Wait: $T"; adb shell input tap $T; sleep 3; fi
             adb shell input tap 939 632
             sleep 8
             adb shell screencap -p /sdcard/s1_results.png
