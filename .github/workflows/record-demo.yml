@@ -1,0 +1,57 @@
+name: Record demo video
+
+on:
+  workflow_dispatch:  # 手動起動。公開前に撮るときだけ回す
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Record demo on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n 1)
+            adb install "$APK"
+            # 収録開始（バックグラウンド、3分で自動停止）
+            adb shell screenrecord --time-limit 170 /sdcard/demo.mp4 &
+            REC_PID=$!
+            sleep 3
+            # --- ここからデモ操作（要調整：座標は実レイアウトに合わせる） ---
+            adb shell am start -n <パッケージ名>/.MainActivity
+            sleep 3
+            adb shell input tap 540 1200   # 例：最初の参照先を開く
+            sleep 3
+            adb shell input swipe 540 1500 540 600 400
+            sleep 3
+            # --- ここまで ---
+            kill $REC_PID 2>/dev/null || true
+            sleep 2
+            adb pull /sdcard/demo.mp4 demo.mp4
+
+      - name: Upload demo video
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quick-reference-demo
+          path: demo.mp4
+          retention-days: 30
