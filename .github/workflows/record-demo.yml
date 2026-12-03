@@ -47,18 +47,18 @@ jobs:
           # 注意：emulator-runner は script を1行ずつ別々の sh で実行する。
           # 変数代入は次の行に引き継がれない。1行完結で書くこと（v0.2 の教訓）。
           #
-          # v0.6 の方針（実行 #6 の実フレームを受けた変更）：
-          # - #6 では PROCESS_TEXT 起動は成功したが、起動直後のネットが
-          #   未準備で最初の検索が Network/API error になった。その後、
-          #   言語切替タップが再検索を誘発して復活した（JA で 8 件表示）。
-          #   → 起動前に端末側 ping でネット疎通を待ち、さらに検索ボタン
-          #   のリトライタップを1回入れて確実にする（再検索は無害）。
-          # - 言語ボタンはタップで EN→JA のように切り替わり、その場で
-          #   再検索される（#6 で確認）。デモの見せ場として使える。
-          # - 座標は #5/#6 の実フレーム実測（1080x2340）：
+          # v0.7 の方針（実行 #7 の実フレームを受けた変更）：
+          # - #7 では EN 検索→結果スクロール→IMG ON→JA 切替・再検索→
+          #   履歴2件まで全部成功。残る課題は「検索結果から記事を開く」
+          #   タップだけ。
+          # - ソース確認：結果カードは TextView 全体に OnClickListener が
+          #   ある。ただし selectableText（テキスト選択可能）な TextView
+          #   は、短いタップが選択操作に吸われてクリックにならないことが
+          #   ある。対策として、タイトル部分を 250ms の長めプレス
+          #   （同一点 swipe）で押す。長押し（500ms〜）にはならない範囲。
+          # - 座標は #5〜#7 の実フレーム実測（1080x2340）：
           #   検索ボタン (939,632)、IMG (396,742)、言語 (262,742)、
-          #   HIST (380,847)、検索結果の1件目は (540,1150) 付近。
-          # - 各場面の screencap を成果物に含め、後から検証できるようにする。
+          #   HIST (380,847)、結果1件目のタイトル (300,1012)。
           script: |
             ls -l app/build/outputs/apk/debug
             adb install app/build/outputs/apk/debug/app-debug.apk
@@ -72,7 +72,7 @@ jobs:
             adb shell input tap 939 632
             sleep 8
             adb shell screencap -p /sdcard/s1_results.png
-            adb shell input tap 540 1150
+            adb shell input swipe 300 1012 300 1012 250
             sleep 8
             adb shell screencap -p /sdcard/s2_article.png
             adb shell input swipe 540 1600 540 700 500
