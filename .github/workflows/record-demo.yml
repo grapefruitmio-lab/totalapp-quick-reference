@@ -45,53 +45,58 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           # 注意：emulator-runner は script を1行ずつ別々の sh で実行する。
-          # そのため変数代入（APK=$(...) 等）は次の行に引き継がれない。
-          # 変数・関数・複数行にまたがる処理は使わず、1行完結で書くこと。
+          # 変数代入は次の行に引き継がれない。1行完結で書くこと（v0.2 の教訓）。
           #
-          # シナリオ v1（「Muse」を日本語で引いて、言語と言語を跨ぎ、
-          # 画像表示と履歴を見せる）。座標は実行 #4 の動画フレーム
-          # （1080x2340、検索欄 y≈740、ボタン列 y≈815 / y≈950）から決めた。
-          # 未確認の仮定2つ：
-          #  1. JA ボタンを押すと次の言語へ切り替わる（ピッカーが出る場合は
-          #     ここで止まるので、実機の挙動に合わせて直すこと）
-          #  2. 検索後に記事が読み込まれるまで 8 秒程度かかる想定
-          # 録画は約80秒。screenrecord の上限 170 秒には余裕がある。
+          # v0.5 の方針（v0.4 の失敗を受けた変更）：
+          # - 検索欄へのタップ＋文字入力は座標ずれで失敗した（v0.4 では
+          #   「Muse」が入力されず検索が始まらなかった）。
+          # - 代わりに PROCESS_TEXT インテントで起動する。MainActivity は
+          #   受信テキストを検索欄に入れて lookup() を自動実行する実装
+          #   （ソース確認済み）。座標に依存しない確実な入口。
+          # - ボタン座標は実行 #5 の実フレームから実測した値を使う
+          #   （1080x2340）：IMG ボタン (396,742)、言語ボタン (262,742)、
+          #   HIST ボタン (380,847)。
+          # - 各場面で screencap を撮り、成果物に含める。タップが外れて
+          #   いても、どの場面で何が起きたかを後からフレームで検証できる。
           script: |
             ls -l app/build/outputs/apk/debug
             adb install app/build/outputs/apk/debug/app-debug.apk
             adb shell pm list packages | grep quickreference
-            # 録画は端末側でバックグラウンド起動し、終わりは SIGINT で
-            # きれいに止める（adb クライアントを kill するとファイルが
-            # 書き切られず adb pull が失敗する恐れがある）
             adb shell "screenrecord --time-limit 170 /sdcard/demo.mp4 > /dev/null 2>&1 &"
             sleep 2
             adb shell pidof screenrecord
-            adb shell am start -n com.example.quickreference/.MainActivity
-            sleep 5
-            adb shell input tap 490 740
-            sleep 1
-            adb shell input text Muse
-            sleep 1
-            adb shell input tap 1005 740
+            adb shell am start -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT Muse -n com.example.quickreference/.MainActivity
+            sleep 10
+            adb shell screencap -p /sdcard/s1_results.png
+            adb shell input tap 540 1030
             sleep 8
+            adb shell screencap -p /sdcard/s2_article.png
             adb shell input swipe 540 1600 540 700 500
             sleep 3
             adb shell input swipe 540 1600 540 700 500
             sleep 3
-            adb shell input tap 350 815
-            sleep 5
-            adb shell input swipe 540 1600 540 700 500
-            sleep 3
-            adb shell input tap 520 815
-            sleep 5
-            adb shell input tap 485 950
+            adb shell screencap -p /sdcard/s3_scrolled.png
+            adb shell input tap 396 742
             sleep 4
+            adb shell screencap -p /sdcard/s4_img.png
+            adb shell input tap 262 742
+            sleep 4
+            adb shell screencap -p /sdcard/s5_lang.png
+            adb shell input tap 380 847
+            sleep 3
+            adb shell screencap -p /sdcard/s6_hist.png
             adb shell input keyevent 4
             sleep 2
             adb shell pkill -2 screenrecord || true
             sleep 5
             adb shell ls -l /sdcard/demo.mp4
             adb pull /sdcard/demo.mp4 demo.mp4
+            adb pull /sdcard/s1_results.png s1_results.png
+            adb pull /sdcard/s2_article.png s2_article.png
+            adb pull /sdcard/s3_scrolled.png s3_scrolled.png
+            adb pull /sdcard/s4_img.png s4_img.png
+            adb pull /sdcard/s5_lang.png s5_lang.png
+            adb pull /sdcard/s6_hist.png s6_hist.png
             test -s demo.mp4
 
       - name: Upload demo video
@@ -99,5 +104,12 @@ jobs:
         if: always()
         with:
           name: quick-reference-demo
-          path: demo.mp4
+          path: |
+            demo.mp4
+            s1_results.png
+            s2_article.png
+            s3_scrolled.png
+            s4_img.png
+            s5_lang.png
+            s6_hist.png
           retention-days: 30
