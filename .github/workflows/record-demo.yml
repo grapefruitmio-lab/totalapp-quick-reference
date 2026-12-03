@@ -47,28 +47,32 @@ jobs:
           # 注意：emulator-runner は script を1行ずつ別々の sh で実行する。
           # 変数代入は次の行に引き継がれない。1行完結で書くこと（v0.2 の教訓）。
           #
-          # v0.5 の方針（v0.4 の失敗を受けた変更）：
-          # - 検索欄へのタップ＋文字入力は座標ずれで失敗した（v0.4 では
-          #   「Muse」が入力されず検索が始まらなかった）。
-          # - 代わりに PROCESS_TEXT インテントで起動する。MainActivity は
-          #   受信テキストを検索欄に入れて lookup() を自動実行する実装
-          #   （ソース確認済み）。座標に依存しない確実な入口。
-          # - ボタン座標は実行 #5 の実フレームから実測した値を使う
-          #   （1080x2340）：IMG ボタン (396,742)、言語ボタン (262,742)、
-          #   HIST ボタン (380,847)。
-          # - 各場面で screencap を撮り、成果物に含める。タップが外れて
-          #   いても、どの場面で何が起きたかを後からフレームで検証できる。
+          # v0.6 の方針（実行 #6 の実フレームを受けた変更）：
+          # - #6 では PROCESS_TEXT 起動は成功したが、起動直後のネットが
+          #   未準備で最初の検索が Network/API error になった。その後、
+          #   言語切替タップが再検索を誘発して復活した（JA で 8 件表示）。
+          #   → 起動前に端末側 ping でネット疎通を待ち、さらに検索ボタン
+          #   のリトライタップを1回入れて確実にする（再検索は無害）。
+          # - 言語ボタンはタップで EN→JA のように切り替わり、その場で
+          #   再検索される（#6 で確認）。デモの見せ場として使える。
+          # - 座標は #5/#6 の実フレーム実測（1080x2340）：
+          #   検索ボタン (939,632)、IMG (396,742)、言語 (262,742)、
+          #   HIST (380,847)、検索結果の1件目は (540,1150) 付近。
+          # - 各場面の screencap を成果物に含め、後から検証できるようにする。
           script: |
             ls -l app/build/outputs/apk/debug
             adb install app/build/outputs/apk/debug/app-debug.apk
             adb shell pm list packages | grep quickreference
+            adb shell "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do ping -c 1 -W 2 8.8.8.8 > /dev/null 2>&1 && break; sleep 2; done; echo net-wait-done"
             adb shell "screenrecord --time-limit 170 /sdcard/demo.mp4 > /dev/null 2>&1 &"
             sleep 2
             adb shell pidof screenrecord
             adb shell am start -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT Muse -n com.example.quickreference/.MainActivity
             sleep 10
+            adb shell input tap 939 632
+            sleep 8
             adb shell screencap -p /sdcard/s1_results.png
-            adb shell input tap 540 1030
+            adb shell input tap 540 1150
             sleep 8
             adb shell screencap -p /sdcard/s2_article.png
             adb shell input swipe 540 1600 540 700 500
@@ -80,7 +84,7 @@ jobs:
             sleep 4
             adb shell screencap -p /sdcard/s4_img.png
             adb shell input tap 262 742
-            sleep 4
+            sleep 8
             adb shell screencap -p /sdcard/s5_lang.png
             adb shell input tap 380 847
             sleep 3
