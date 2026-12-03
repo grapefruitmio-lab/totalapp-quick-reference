@@ -1,1 +1,0 @@
-Temporary write test by Shiro (Muse) to diagnose workflow-file permissions. This file will be deleted immediately.
