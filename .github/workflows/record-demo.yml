@@ -17,13 +17,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Build debug APK
-        run: ./gradlew assembleDebug
+        run: gradle assembleDebug
 
       - name: Record demo on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_5
@@ -32,18 +37,15 @@ jobs:
             set -euo pipefail
             APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n 1)
             adb install "$APK"
-            # 収録開始（バックグラウンド、3分で自動停止）
             adb shell screenrecord --time-limit 170 /sdcard/demo.mp4 &
             REC_PID=$!
             sleep 3
-            # --- ここからデモ操作（要調整：座標は実レイアウトに合わせる） ---
-            adb shell am start -n <パッケージ名>/.MainActivity
-            sleep 3
-            adb shell input tap 540 1200   # 例：最初の参照先を開く
-            sleep 3
+            adb shell am start -n com.example.quickreference/.MainActivity
+            sleep 5
             adb shell input swipe 540 1500 540 600 400
             sleep 3
-            # --- ここまで ---
+            adb shell input tap 540 1200
+            sleep 3
             kill $REC_PID 2>/dev/null || true
             sleep 2
             adb pull /sdcard/demo.mp4 demo.mp4
