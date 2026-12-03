@@ -44,10 +44,13 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-boot-timeout: 900
+          # 注意：emulator-runner は script を1行ずつ別々の sh で実行する。
+          # そのため変数代入（APK=$(...) 等）は次の行に引き継がれない。
+          # v0.2 の初実行が "adb: filename doesn't end .apk" で落ちた原因。
+          # 変数・関数・複数行にまたがる処理は使わず、1行完結で書くこと。
           script: |
-            set -euo pipefail
-            APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n 1)
-            adb install "$APK"
+            ls -l app/build/outputs/apk/debug
+            adb install app/build/outputs/apk/debug/app-debug.apk
             adb shell pm list packages | grep quickreference
             # 録画は端末側でバックグラウンド起動し、終わりは SIGINT で
             # きれいに止める（adb クライアントを kill するとファイルが
