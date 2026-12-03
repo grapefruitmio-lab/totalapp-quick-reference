@@ -46,8 +46,16 @@ jobs:
           emulator-boot-timeout: 900
           # 注意：emulator-runner は script を1行ずつ別々の sh で実行する。
           # そのため変数代入（APK=$(...) 等）は次の行に引き継がれない。
-          # v0.2 の初実行が "adb: filename doesn't end .apk" で落ちた原因。
           # 変数・関数・複数行にまたがる処理は使わず、1行完結で書くこと。
+          #
+          # シナリオ v1（「Muse」を日本語で引いて、言語と言語を跨ぎ、
+          # 画像表示と履歴を見せる）。座標は実行 #4 の動画フレーム
+          # （1080x2340、検索欄 y≈740、ボタン列 y≈815 / y≈950）から決めた。
+          # 未確認の仮定2つ：
+          #  1. JA ボタンを押すと次の言語へ切り替わる（ピッカーが出る場合は
+          #     ここで止まるので、実機の挙動に合わせて直すこと）
+          #  2. 検索後に記事が読み込まれるまで 8 秒程度かかる想定
+          # 録画は約80秒。screenrecord の上限 170 秒には余裕がある。
           script: |
             ls -l app/build/outputs/apk/debug
             adb install app/build/outputs/apk/debug/app-debug.apk
@@ -60,10 +68,26 @@ jobs:
             adb shell pidof screenrecord
             adb shell am start -n com.example.quickreference/.MainActivity
             sleep 5
-            adb shell input swipe 540 1500 540 600 400
+            adb shell input tap 490 740
+            sleep 1
+            adb shell input text Muse
+            sleep 1
+            adb shell input tap 1005 740
+            sleep 8
+            adb shell input swipe 540 1600 540 700 500
             sleep 3
-            adb shell input tap 540 1200
+            adb shell input swipe 540 1600 540 700 500
             sleep 3
+            adb shell input tap 350 815
+            sleep 5
+            adb shell input swipe 540 1600 540 700 500
+            sleep 3
+            adb shell input tap 520 815
+            sleep 5
+            adb shell input tap 485 950
+            sleep 4
+            adb shell input keyevent 4
+            sleep 2
             adb shell pkill -2 screenrecord || true
             sleep 5
             adb shell ls -l /sdcard/demo.mp4
