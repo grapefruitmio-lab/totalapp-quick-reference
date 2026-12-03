@@ -48,18 +48,19 @@ jobs:
           # 変数代入は次の行に引き継がれない。複合処理は「;」でつないで
           # 1行に収めること（v0.2 の教訓）。
           #
-          # v0.8 の方針（実行 #8 の実フレームを受けた変更）：
-          # - #8 は Pixel Launcher の ANR ダイアログ（"isn't responding"）
-          #   が最初から出たまま全場面を塞いだ。背後では EN 検索は成功
-          #   していた。アプリではなくエミュレータ側の不調。
-          # - 対策：シナリオの節目で UI 階層をダンプし、ANR ダイアログが
-          #   あれば「Wait」ボタンを自動でタップして消すガードを入れる
-          #   （1行複合コマンド。Wait が見つからなければ何もしない）。
-          # - 記事タップは v0.7 の 250ms タイトルプレスを継続（#8 では
-          #   ダイアログに塞がれて未検証のまま）。
+          # v0.9 の方針（実行 #9 の実フレームを受けた変更）：
+          # - #9 では ANR ダイアログは出ず（ガードも待機）、EN 検索→
+          #   スクロール→IMG→JA→履歴は成功。記事タップだけが依然不発。
+          # - ソース確認済みの原因候補：結果カードは
+          #   setTextIsSelectable(true) の TextView。選択可能テキストは
+          #   注入タップ（短く完全に静止）をカーソル配置として処理し、
+          #   クリックにならないことがある。250ms プレスでも不発だった。
+          # - 対策：input motionevent で DOWN と UP を分けて送り、
+          #   人の指に近い押し方（約0.3秒）でカード中央を押す。
+          # - ANR ガード（Wait 自動タップ）は v0.8 から継続。
           # - 座標は実フレーム実測（1080x2340）：検索 (939,632)、
           #   IMG (396,742)、言語 (262,742)、HIST (380,847)、
-          #   結果1件目のタイトル (300,1012)。
+          #   結果1件目のカード中央 (540,1150)。
           script: |
             ls -l app/build/outputs/apk/debug
             adb install app/build/outputs/apk/debug/app-debug.apk
@@ -74,7 +75,9 @@ jobs:
             adb shell input tap 939 632
             sleep 8
             adb shell screencap -p /sdcard/s1_results.png
-            adb shell input swipe 300 1012 300 1012 250
+            adb shell input motionevent DOWN 540 1150
+            sleep 0.3
+            adb shell input motionevent UP 540 1150
             sleep 8
             adb shell screencap -p /sdcard/s2_article.png
             adb shell input swipe 540 1600 540 700 500
